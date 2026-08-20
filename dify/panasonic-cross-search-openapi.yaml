@@ -1,0 +1,164 @@
+openapi: 3.0.3
+info:
+  title: Panasonic Cross Reference API
+  description: Query Panasonic cross-reference recommendations by competitor part number.
+  version: 1.0.0
+servers:
+  - url: http://host.docker.internal:8020
+    description: Dify container access
+paths:
+  /query:
+    post:
+      operationId: query_panasonic_cross_reference
+      summary: Query one competitor part number
+      description: Returns Panasonic cross-reference products for one exact competitor part number.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SingleQueryRequest'
+            example:
+              part_number: NFG0QHB542HS2
+      responses:
+        '200':
+          description: Query completed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SingleQueryResponse'
+        '400':
+          description: Invalid part number.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          description: Panasonic website request failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /query_batch:
+    post:
+      operationId: query_panasonic_cross_reference_batch
+      summary: Query multiple competitor part numbers
+      description: Reuses one HTTP session to query multiple exact competitor part numbers.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BatchQueryRequest'
+            example:
+              part_numbers:
+                - NFG0QHB542HS2
+                - TCJB226M025R0100E
+      responses:
+        '200':
+          description: Batch query completed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BatchQueryResponse'
+        '400':
+          description: Invalid part number list.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          description: Panasonic website request failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+components:
+  schemas:
+    SingleQueryRequest:
+      type: object
+      required:
+        - part_number
+      properties:
+        part_number:
+          type: string
+          description: Exact competitor part number.
+          example: NFG0QHB542HS2
+    BatchQueryRequest:
+      type: object
+      required:
+        - part_numbers
+      properties:
+        part_numbers:
+          type: array
+          minItems: 1
+          maxItems: 50
+          description: Exact competitor part numbers.
+          items:
+            type: string
+          example:
+            - NFG0QHB542HS2
+            - TCJB226M025R0100E
+    CrossReferenceResult:
+      type: object
+      required:
+        - panasonic_part_number
+        - product_name
+        - product_url
+        - catalog_data_sheet_url
+        - comment
+      properties:
+        panasonic_part_number:
+          type: string
+        product_name:
+          type: string
+        product_url:
+          type: string
+          format: uri
+        catalog_data_sheet_url:
+          type: string
+          format: uri
+        comment:
+          type: string
+    SingleQueryResponse:
+      type: object
+      required:
+        - input_part_number
+        - no_data
+        - result_count
+        - results
+        - source_url
+      properties:
+        input_part_number:
+          type: string
+        no_data:
+          type: boolean
+        result_count:
+          type: integer
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/CrossReferenceResult'
+        source_url:
+          type: string
+          format: uri
+    BatchQueryResponse:
+      type: object
+      required:
+        - results
+        - total
+        - success_count
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/SingleQueryResponse'
+        total:
+          type: integer
+        success_count:
+          type: integer
+    ErrorResponse:
+      type: object
+      properties:
+        detail:
+          type: string

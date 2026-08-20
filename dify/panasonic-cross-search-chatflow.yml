@@ -1,0 +1,588 @@
+app:
+  description: Route one or multiple competitor part numbers to the Panasonic cross-reference API.
+  icon: 🔎
+  icon_background: '#E8F3FF'
+  icon_type: emoji
+  mode: advanced-chat
+  name: Panasonic Cross Reference Search
+  use_icon_as_answer_icon: false
+dependencies: []
+kind: app
+version: 0.6.0
+workflow:
+  conversation_variables: []
+  environment_variables: []
+  features:
+    file_upload:
+      enabled: false
+    opening_statement: |-
+      Enter one or more competitor Part Numbers.
+      - Single: NFG0QHB542HS2
+      - Batch: NFG0QHB542HS2, TCJB226M025R0100E
+    retriever_resource:
+      enabled: false
+    sensitive_word_avoidance:
+      enabled: false
+    speech_to_text:
+      enabled: false
+    suggested_questions:
+      - Search NFG0QHB542HS2
+      - Search TCJB226M025R0100E
+      - Search NFG0QHB542HS2 and TCJB226M025R0100E
+    suggested_questions_after_answer:
+      enabled: false
+    text_to_speech:
+      enabled: false
+      language: ''
+      voice: ''
+  graph:
+    edges:
+      - data:
+          isInIteration: false
+          isInLoop: false
+          sourceType: start
+          targetType: code
+        id: start-source-parse-target
+        source: start
+        sourceHandle: source
+        target: parse
+        targetHandle: target
+        type: custom
+        zIndex: 0
+      - data:
+          isInIteration: false
+          isInLoop: false
+          sourceType: code
+          targetType: if-else
+        id: parse-source-route-target
+        source: parse
+        sourceHandle: source
+        target: route
+        targetHandle: target
+        type: custom
+        zIndex: 0
+      - data:
+          isInIteration: false
+          isInLoop: false
+          sourceType: if-else
+          targetType: tool
+        id: route-single-single_tool-target
+        source: route
+        sourceHandle: single
+        target: single_tool
+        targetHandle: target
+        type: custom
+        zIndex: 0
+      - data:
+          isInIteration: false
+          isInLoop: false
+          sourceType: tool
+          targetType: code
+        id: single_tool-source-single_format-target
+        source: single_tool
+        sourceHandle: source
+        target: single_format
+        targetHandle: target
+        type: custom
+        zIndex: 0
+      - data:
+          isInIteration: false
+          isInLoop: false
+          sourceType: code
+          targetType: answer
+        id: single_format-source-single_answer-target
+        source: single_format
+        sourceHandle: source
+        target: single_answer
+        targetHandle: target
+        type: custom
+        zIndex: 0
+      - data:
+          isInIteration: false
+          isInLoop: false
+          sourceType: if-else
+          targetType: tool
+        id: route-batch-batch_tool-target
+        source: route
+        sourceHandle: batch
+        target: batch_tool
+        targetHandle: target
+        type: custom
+        zIndex: 0
+      - data:
+          isInIteration: false
+          isInLoop: false
+          sourceType: tool
+          targetType: code
+        id: batch_tool-source-batch_format-target
+        source: batch_tool
+        sourceHandle: source
+        target: batch_format
+        targetHandle: target
+        type: custom
+        zIndex: 0
+      - data:
+          isInIteration: false
+          isInLoop: false
+          sourceType: code
+          targetType: answer
+        id: batch_format-source-batch_answer-target
+        source: batch_format
+        sourceHandle: source
+        target: batch_answer
+        targetHandle: target
+        type: custom
+        zIndex: 0
+      - data:
+          isInIteration: false
+          isInLoop: false
+          sourceType: if-else
+          targetType: answer
+        id: route-false-error_answer-target
+        source: route
+        sourceHandle: 'false'
+        target: error_answer
+        targetHandle: target
+        type: custom
+        zIndex: 0
+    nodes:
+      - data:
+          desc: Receive the user query.
+          selected: false
+          title: User Input
+          type: start
+          variables: []
+        height: 54
+        id: start
+        position:
+          x: 40
+          y: 380
+        positionAbsolute:
+          x: 40
+          y: 380
+        selected: false
+        sourcePosition: right
+        targetPosition: left
+        type: custom
+        width: 244
+      - data:
+          code: |-
+            import json
+            import re
+
+            def main(query: str) -> dict:
+                raw = (query or "").strip()
+                candidates = re.findall(r"(?<![A-Z0-9-])([A-Z0-9-]{8,40})(?![A-Z0-9-])", raw.upper())
+                part_numbers = list(dict.fromkeys(
+                    value for value in candidates
+                    if any(char.isalpha() for char in value)
+                    and any(char.isdigit() for char in value)
+                ))
+
+                if not part_numbers:
+                    intent = "unclear"
+                    error_message = "No valid Part Number was found. Example: `NFG0QHB542HS2`."
+                elif len(part_numbers) == 1:
+                    intent = "single"
+                    error_message = ""
+                else:
+                    intent = "batch"
+                    error_message = ""
+
+                return {
+                    "intent": intent,
+                    "single_part_number": part_numbers[0] if part_numbers else "",
+                    "part_numbers": part_numbers,
+                    "part_numbers_json": json.dumps(part_numbers, ensure_ascii=False),
+                    "error_message": error_message,
+                }
+          code_language: python3
+          desc: Extract exact Part Numbers and choose single or batch routing.
+          outputs:
+            error_message:
+              children: null
+              type: string
+            intent:
+              children: null
+              type: string
+            part_numbers:
+              children: null
+              type: array[string]
+            part_numbers_json:
+              children: null
+              type: string
+            single_part_number:
+              children: null
+              type: string
+          selected: false
+          title: Parse Query
+          type: code
+          variables:
+            - value_selector:
+                - sys
+                - query
+              variable: query
+        height: 122
+        id: parse
+        position:
+          x: 360
+          y: 380
+        positionAbsolute:
+          x: 360
+          y: 380
+        selected: false
+        sourcePosition: right
+        targetPosition: left
+        type: custom
+        width: 244
+      - data:
+          cases:
+            - case_id: single
+              conditions:
+                - comparison_operator: is
+                  id: condition-single
+                  value: single
+                  varType: string
+                  variable_selector:
+                    - parse
+                    - intent
+              id: single
+              logical_operator: and
+            - case_id: batch
+              conditions:
+                - comparison_operator: is
+                  id: condition-batch
+                  value: batch
+                  varType: string
+                  variable_selector:
+                    - parse
+                    - intent
+              id: batch
+              logical_operator: and
+          desc: Route by the number of Part Numbers.
+          selected: false
+          title: Intent Route
+          type: if-else
+        height: 174
+        id: route
+        position:
+          x: 680
+          y: 380
+        positionAbsolute:
+          x: 680
+          y: 380
+        selected: false
+        sourcePosition: right
+        targetPosition: left
+        type: custom
+        width: 244
+      - data:
+          desc: Query one exact Part Number with the installed custom tool.
+          provider_id: 39f0a530-9f08-4f90-9279-87c96f5c1bf8
+          provider_name: Panasonic 产品交叉检索
+          provider_type: api
+          selected: false
+          title: Single Query Tool
+          tool_configurations: {}
+          tool_label: query_panasonic_cross_reference
+          tool_name: query_panasonic_cross_reference
+          tool_node_version: '2'
+          tool_parameters:
+            part_number:
+              type: mixed
+              value: '{{#parse.single_part_number#}}'
+          type: tool
+        height: 142
+        id: single_tool
+        position:
+          x: 1020
+          y: 20
+        positionAbsolute:
+          x: 1020
+          y: 20
+        selected: false
+        sourcePosition: right
+        targetPosition: left
+        type: custom
+        width: 244
+      - data:
+          code: |-
+            import json
+
+            def _cell(value) -> str:
+                return str(value if value is not None else "").replace("|", "\\|").replace("\n", " ")
+
+            def _link(label: str, url: str) -> str:
+                if not url:
+                    return ""
+                return f"[{_cell(label)}]({_cell(url)})"
+
+            def main(body: str) -> dict:
+                try:
+                    data = json.loads(body or "{}")
+                except (TypeError, ValueError, json.JSONDecodeError):
+                    raw = body or ""
+                    markdown = "The API response could not be parsed as JSON."
+                else:
+                    raw = json.dumps(data, ensure_ascii=False, indent=2)
+                    results = data.get("results") or []
+                    lines = [
+                        "#### Search Summary",
+                        "",
+                        "| Field | Value |",
+                        "|---|---|",
+                        f"| Input Part Number | {_cell(data.get('input_part_number'))} |",
+                        f"| No Data | {_cell(data.get('no_data'))} |",
+                        f"| Result Count | {_cell(data.get('result_count'))} |",
+                        f"| Source | {_link('Open result page', data.get('source_url', ''))} |",
+                        "",
+                        "#### Panasonic Cross-Reference Results",
+                        "",
+                    ]
+                    if results:
+                        lines.extend([
+                            "| Panasonic Part Number | Product Name | Product URL | Catalog / Data Sheet | Comment |",
+                            "|---|---|---|---|---|",
+                        ])
+                        for item in results:
+                            lines.append(
+                                "| " + " | ".join([
+                                    _cell(item.get("panasonic_part_number")),
+                                    _cell(item.get("product_name")),
+                                    _link("Product page", item.get("product_url", "")),
+                                    _link("PDF", item.get("catalog_data_sheet_url", "")),
+                                    _cell(item.get("comment")),
+                                ]) + " |"
+                            )
+                    else:
+                        lines.append("No matching Panasonic product was found.")
+                    markdown = "\n".join(lines)
+
+                return {
+                    "answer": (
+                        "### Panasonic Cross-Reference Search\n\n"
+                        + markdown + "\n\n"
+                        + "#### Complete JSON\n\n"
+                        + "```json\n" + raw + "\n```"
+                    )
+                }
+          code_language: python3
+          desc: Format the single-query response as English Markdown and JSON.
+          outputs:
+            answer:
+              children: null
+              type: string
+          selected: false
+          title: Format Single Result
+          type: code
+          variables:
+            - value_selector:
+                - single_tool
+                - text
+              variable: body
+        height: 122
+        id: single_format
+        position:
+          x: 1360
+          y: 20
+        positionAbsolute:
+          x: 1360
+          y: 20
+        selected: false
+        sourcePosition: right
+        targetPosition: left
+        type: custom
+        width: 244
+      - data:
+          answer: '{{#single_format.answer#}}'
+          desc: Return the single-query result.
+          selected: false
+          title: Single Result
+          type: answer
+          variables: []
+        height: 105
+        id: single_answer
+        position:
+          x: 1700
+          y: 20
+        positionAbsolute:
+          x: 1700
+          y: 20
+        selected: false
+        sourcePosition: right
+        targetPosition: left
+        type: custom
+        width: 244
+      - data:
+          desc: Query multiple exact Part Numbers with the installed custom tool.
+          provider_id: 39f0a530-9f08-4f90-9279-87c96f5c1bf8
+          provider_name: Panasonic 产品交叉检索
+          provider_type: api
+          selected: false
+          title: Batch Query Tool
+          tool_configurations: {}
+          tool_label: query_panasonic_cross_reference_batch
+          tool_name: query_panasonic_cross_reference_batch
+          tool_node_version: '2'
+          tool_parameters:
+            part_numbers:
+              type: variable
+              value:
+                - parse
+                - part_numbers
+          type: tool
+        height: 142
+        id: batch_tool
+        position:
+          x: 1020
+          y: 300
+        positionAbsolute:
+          x: 1020
+          y: 300
+        selected: false
+        sourcePosition: right
+        targetPosition: left
+        type: custom
+        width: 244
+      - data:
+          code: |-
+            import json
+
+            def _cell(value) -> str:
+                return str(value if value is not None else "").replace("|", "\\|").replace("\n", " ")
+
+            def _link(label: str, url: str) -> str:
+                if not url:
+                    return ""
+                return f"[{_cell(label)}]({_cell(url)})"
+
+            def _result_table(results: list) -> list:
+                if not results:
+                    return ["No matching Panasonic product was found."]
+                lines = [
+                    "| Panasonic Part Number | Product Name | Product URL | Catalog / Data Sheet | Comment |",
+                    "|---|---|---|---|---|",
+                ]
+                for item in results:
+                    lines.append(
+                        "| " + " | ".join([
+                            _cell(item.get("panasonic_part_number")),
+                            _cell(item.get("product_name")),
+                            _link("Product page", item.get("product_url", "")),
+                            _link("PDF", item.get("catalog_data_sheet_url", "")),
+                            _cell(item.get("comment")),
+                        ]) + " |"
+                    )
+                return lines
+
+            def main(body: str) -> dict:
+                try:
+                    data = json.loads(body or "{}")
+                except (TypeError, ValueError, json.JSONDecodeError):
+                    raw = body or ""
+                    markdown = "The API response could not be parsed as JSON."
+                else:
+                    raw = json.dumps(data, ensure_ascii=False, indent=2)
+                    lines = [
+                        "#### Batch Summary",
+                        "",
+                        "| Field | Value |",
+                        "|---|---|",
+                        f"| Total | {_cell(data.get('total'))} |",
+                        f"| Successful Queries | {_cell(data.get('success_count'))} |",
+                    ]
+                    for index, item in enumerate(data.get("results") or [], start=1):
+                        lines.extend([
+                            "",
+                            f"#### Part Number {index}: `{_cell(item.get('input_part_number'))}`",
+                            "",
+                            "| Field | Value |",
+                            "|---|---|",
+                            f"| No Data | {_cell(item.get('no_data'))} |",
+                            f"| Result Count | {_cell(item.get('result_count'))} |",
+                            f"| Source | {_link('Open result page', item.get('source_url', ''))} |",
+                            "",
+                        ])
+                        lines.extend(_result_table(item.get("results") or []))
+                    markdown = "\n".join(lines)
+
+                return {
+                    "answer": (
+                        "### Panasonic Batch Cross-Reference Search\n\n"
+                        + markdown + "\n\n"
+                        + "#### Complete JSON\n\n"
+                        + "```json\n" + raw + "\n```"
+                    )
+                }
+          code_language: python3
+          desc: Format the batch response as English Markdown and JSON.
+          outputs:
+            answer:
+              children: null
+              type: string
+          selected: false
+          title: Format Batch Result
+          type: code
+          variables:
+            - value_selector:
+                - batch_tool
+                - text
+              variable: body
+        height: 122
+        id: batch_format
+        position:
+          x: 1360
+          y: 300
+        positionAbsolute:
+          x: 1360
+          y: 300
+        selected: false
+        sourcePosition: right
+        targetPosition: left
+        type: custom
+        width: 244
+      - data:
+          answer: '{{#batch_format.answer#}}'
+          desc: Return the batch-query result.
+          selected: false
+          title: Batch Result
+          type: answer
+          variables: []
+        height: 105
+        id: batch_answer
+        position:
+          x: 1700
+          y: 300
+        positionAbsolute:
+          x: 1700
+          y: 300
+        selected: false
+        sourcePosition: right
+        targetPosition: left
+        type: custom
+        width: 244
+      - data:
+          answer: '{{#parse.error_message#}}'
+          desc: Ask for a valid Part Number.
+          selected: false
+          title: Input Error
+          type: answer
+          variables: []
+        height: 105
+        id: error_answer
+        position:
+          x: 1020
+          y: 620
+        positionAbsolute:
+          x: 1020
+          y: 620
+        selected: false
+        sourcePosition: right
+        targetPosition: left
+        type: custom
+        width: 244
+    viewport:
+      x: 0
+      y: 0
+      zoom: 0.55
+  rag_pipeline_variables: []
