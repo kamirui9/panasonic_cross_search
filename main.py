@@ -18,7 +18,7 @@ app = FastAPI(
         "Query Panasonic cross-reference recommendations by competitor part number."
     ),
     version="1.0.0",
-    servers=[{"url": "http://localhost:8020", "description": "Local Swagger UI"}],
+    servers=[{"url": "/", "description": "Current server"}],
 )
 
 app.add_middleware(
